@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+/* Fade animation */
+.card {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: 0.35s ease;
+}
+.card.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Skeleton Loader */
+.skel {
+  background: linear-gradient(90deg, #2a2a2a 0%, #3c3c3c 50%, #2a2a2a 100%);
+  background-size: 200%;
+  animation: skelAnim 1.4s infinite;
+  border-radius: 8px;
+}
+@keyframes skelAnim {
+  0% { background-position: 200%; }
+  100% { background-position: -200%; }
+}
+
+/* Image fixed ratio */
+.news-img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+/* Grid improvements */
+#articlesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 18px;
+}
+</style>
+
+<!-- FILTERS BAR -->
+<div style="display:flex;gap:18px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+  <div><label>Feed:</label>
+    <select id="feedSelect">
+      <option value="india">India</option>
+      <option value="world">World</option>
+      <option value="tech">Tech</option>
+    </select>
+  </div>
+
+  <div><label>Source:</label><select id="feedIndex"></select></div>
+
+  <div><label>Translate:</label>
+    <select id="translateSelect">
+      <option value="en">English</option>
+      <option value="hi">Hindi</option>
+      <option value="fr">French</option>
+    </select>
+  </div>
+
+  <!-- RIGHT SIDE -->
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+    <div>Sentiment:</div>
+    <button class="btn" id="sentAll">All</button>
+    <button class="btn" id="sentPos">Positive</button>
+    <button class="btn" id="sentNeu">Neutral</button>
+    <button class="btn" id="sentNeg">Negative</button>
+  </div>
+</div>
+
+<!-- ARTICLES GRID -->
+<div id="articlesGrid"></div>
+
+<script>
+const FEED_SELECT = document.getElementById('feedSelect');
+const FEED_INDEX = document.getElementById('feedIndex');
+const TRANSLATE = document.getElementById('translateSelect');
+const GRID = document.getElementById('articlesGrid');
+
+let lastItems = [];
+
+/* SKELETON LOADER */
+function showSkeleton() {
+  GRID.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const s = document.createElement("div");
+    s.innerHTML = `
+      <div class="skel" style="width:100%;aspect-ratio:16/9;margin-bottom:10px"></div>
+      <div class="skel" style="height:14px;width:40%;margin-bottom:8px"></div>
+      <div class="skel" style="height:18px;width:90%;margin-bottom:6px"></div>
+      <div class="skel" style="height:18px;width:70%;margin-bottom:12px"></div>
+      <div class="skel" style="height:32px;width:120px"></div>
+    `;
+    GRID.appendChild(s);
+  }
+}
+
+/* LOAD SOURCES */
+async function loadSources() {
+  const cat = FEED_SELECT.value;
+  const sourcesMap = {
+    "india": [["Times of India - Top"], ["The Hindu - National"]],
+    "world": [["BBC World"], ["Reuters World"]],
+    "tech": [["TechCrunch"], ["The Verge"]]
+  };
+
+  FEED_INDEX.innerHTML = '';
+  (sourcesMap[cat] || []).forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = s[0];
+    FEED_INDEX.appendChild(o);
+  });
+
+  fetchAndRender();
+}
+
+/* RENDER ARTICLES */
+function renderArticles(items) {
+  lastItems = items;
+  GRID.innerHTML = "";
+
+  if (!items.length) {
+    GRID.innerHTML = "<div>No articles</div>";
+    return;
+  }
+
+  items.forEach((it, idx) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <img loading="lazy" src="${it.image}" class="news-img">
+      <div style="font-size:13px;color:var(--muted)">${it.feed} • ${it.sentiment}</div>
+      <h3>${it.title}</h3>
+      <p>${it.summary}</p>
+
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn" onclick="aiSummary(${idx})">AI Summary</button>
+        <a class="btn secondary" href="${it.link}" target="_blank">Read</a>
+      </div>
+    `;
+    GRID.appendChild(card);
+
+    setTimeout(() => card.classList.add("show"), 50);
+  });
+}
+
+/* FETCH RSS */
+async function fetchAndRender() {
+  const cat = FEED_SELECT.value;
+  const idx = FEED_INDEX.value || 0;
+  const lang = TRANSLATE.value || 'en';
+
+  showSkeleton();
+
+  try {
+    const res = await fetch(`/api/rss?feed=${cat}&index=${idx}&lang=${lang}`);
+    const j = await res.json();
+    renderArticles(j.items || []);
+  } catch {
+    GRID.innerHTML = "Error fetching articles";
+  }
+}
+
+/* AI SUMMARY */
+async function aiSummary(idx) {
+  const it = lastItems[idx];
+  if (!it) return;
+  const prompt = it.title + ". " + it.summary;
+
+  const res = await fetch("/api/summarize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: prompt, length: 80 })
+  });
+
+  const j = await res.json();
+  alert(j.summary || "Error");
+}
+
+/* FILTER BUTTONS */
+document.getElementById('sentAll').onclick = () => renderArticles(lastItems);
+document.getElementById('sentPos').onclick = () => renderArticles(lastItems.filter(i => i.sentiment === 'positive'));
+document.getElementById('sentNeu').onclick = () => renderArticles(lastItems.filter(i => i.sentiment === 'neutral'));
+document.getElementById('sentNeg').onclick = () => renderArticles(lastItems.filter(i => i.sentiment === 'negative'));
+
+/* EVENTS */
+FEED_SELECT.onchange = loadSources;
+FEED_INDEX.onchange = fetchAndRender;
+TRANSLATE.onchange = fetchAndRender;
+
+loadSources();
+</script>
+
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Summarize Text / PDF</h1>
+  <p>Paste text or upload a PDF file to generate a short summary.</p>
+  <textarea id="articleText" style="width:100%;height:160px;"></textarea><br><br>
+  <input id="fileInput" type="file" accept="application/pdf"><br><br>
+  <div style="display:flex;gap:8px;align-items:center">
+    <select id="langSel"><option value="en">English</option><option value="hi">Hindi</option></select>
+    <select id="lenSel"><option value="50">Short</option><option value="100" selected>Medium</option><option value="150">Long</option></select>
+    <button id="summBtn" class="btn">Summarize</button>
+  </div>
+  <div id="out" style="margin-top:16px;padding:12px;border-radius:8px;background:var(--card-bg);color:var(--text-color);min-height:80px">Summary will show here.</div>
+
+<script>
+  document.getElementById('summBtn').onclick=async()=>{
+    const text=document.getElementById('articleText').value.trim();
+    const file=document.getElementById('fileInput').files[0];
+    const lang=document.getElementById('langSel').value;
+    const len=document.getElementById('lenSel').value;
+    const out=document.getElementById('out');
+    out.textContent='⏳ Summarizing...';
+    try{
+      if(text){
+        const res=await fetch('/api/summarize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,length:len,lang})});
+        const j=await res.json();out.textContent=j.summary||('Error: '+j.error);
+      } else if(file){
+        const fd=new FormData();fd.append('file',file);fd.append('lang',lang);fd.append('length',len);
+        const res=await fetch('/api/summarize-file',{method:'POST',body:fd});
+        const j=await res.json();out.textContent=j.summary||('Error: '+j.error);
+      } else out.textContent='Please paste text or upload a PDF.';
+    }catch(e){out.textContent='Request failed: '+e.message;}
+  };
+</script>
+{% endblock %}

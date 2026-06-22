@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  /* Professional card/grid style */
+  .filter-panel {
+    background: var(--card-bg);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+  }
+  .article-card {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    flex-direction: column;
+  }
+  .article-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
+  .article-card img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .article-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 4px 0;
+  }
+  .article-summary {
+    font-size: 14px;
+    color: var(--muted);
+    flex: 1;
+  }
+  .article-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .sentiment-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: white;
+  }
+  .positive {background: #28a745;}
+  .neutral {background: #6c757d;}
+  .negative {background: #dc3545;}
+  .muted {color: var(--muted);}
+  .filter-label {font-weight:600;margin-top:12px;display:block;}
+</style>
+
+<div class="container py-4">
+  <div class="row">
+
+    <!-- FILTER PANEL -->
+    <div class="col-lg-4 mb-4">
+      <div class="filter-panel">
+        <h4 class="mb-3">Filters</h4>
+
+        <input type="text" id="searchInput" placeholder="Search articles..." class="form-control mb-3">
+
+        <label class="filter-label">Feed Category</label>
+        <select id="feedSelect" class="form-control mb-3">
+          <option value="india">India</option>
+          <option value="world">World</option>
+          <option value="tech">Tech</option>
+        </select>
+
+        <label class="filter-label">Source</label>
+        <select id="sourceSelect" class="form-control mb-3">
+          <option value="0">Source 1</option>
+          <option value="1">Source 2</option>
+        </select>
+
+        <label class="filter-label">Language</label>
+        <select id="langSelect" class="form-control mb-3">
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="mr">Marathi</option>
+        </select>
+
+        <!-- Summary Length removed -->
+
+        <label class="filter-label">Sentiment</label>
+        <select id="sentimentSelect" class="form-control mb-3">
+          <option value="all">All</option>
+          <option value="positive">Positive</option>
+          <option value="neutral">Neutral</option>
+          <option value="negative">Negative</option>
+        </select>
+
+        <label class="filter-label">Highlight keyword</label>
+        <input id="highlightKey" class="form-control mb-3" placeholder="e.g. AI">
+
+        <label class="filter-label">Remove keyword</label>
+        <input id="removeKey" class="form-control mb-3" placeholder="e.g. accident">
+
+        <div class="form-check mb-3">
+          <input type="checkbox" class="form-check-input" id="toggleImages" checked>
+          <label class="form-check-label">Show images</label>
+        </div>
+
+        <button id="applyBtn" class="btn w-100 mb-2" style="background:var(--btn-bg);color:var(--btn-color);">Apply Filters</button>
+        <button id="resetBtn" class="btn w-100" style="border:1px solid var(--card-border);background:transparent;">Reset</button>
+      </div>
+    </div>
+
+    <!-- RESULTS GRID -->
+    <div class="col-lg-8">
+      <h4 class="mb-3">Filtered News</h4>
+      <div id="newsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+        <div class="article-card">
+          <h5>No results yet</h5>
+          <p class="muted">Apply filters to load articles</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let lastItems = [];
+
+function renderArticles(items){
+  const newsGrid = document.getElementById("newsGrid");
+  const searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
+  const showImages = document.getElementById("toggleImages").checked;
+
+  let html = '';
+  items.forEach(item => {
+    if(searchTerm && !(item.title.toLowerCase().includes(searchTerm) || item.summary.toLowerCase().includes(searchTerm))) return;
+
+    let summary = item.summary;
+    const highlight = document.getElementById("highlightKey").value.trim();
+    if(highlight) summary = summary.replace(new RegExp(highlight, 'gi'), m => `<strong>${m}</strong>`);
+
+    html += `
+      <div class="article-card">
+        ${showImages && item.image ? `<img loading="lazy" src="${item.image}" alt="img">` : ''}
+        <div style="margin-bottom:4px;">
+          <span class="sentiment-tag ${item.sentiment}">${item.sentiment.charAt(0).toUpperCase() + item.sentiment.slice(1)}</span>
+          <span style="margin-left:8px;font-size:13px;color:var(--muted)">${item.feed}</span>
+        </div>
+        <div class="article-title">${item.title}</div>
+        <div class="article-summary">${summary}</div>
+        <div class="article-actions">
+          <button class="btn" onclick="aiSummary('${item.title}')">AI Summary</button>
+          <button class="btn secondary" onclick="copySummary('${item.summary.replace(/'/g,"\\'")}')">Copy Summary</button>
+          <a class="btn secondary" href="${item.link}" target="_blank">Read</a>
+        </div>
+      </div>`;
+  });
+
+  newsGrid.innerHTML = html || '<p class="muted p-3">No articles after filters.</p>';
+}
+
+async function applyFilters(){
+  const feed = feedSelect.value;
+  const index = sourceSelect.value;
+  const lang = langSelect.value;
+  const sentiment = sentimentSelect.value;
+  const remove = removeKey.value.trim().toLowerCase();
+
+  try{
+    const res = await fetch(`/api/rss?feed=${feed}&index=${index}&lang=${lang}`);
+    const data = await res.json();
+    lastItems = data.items.filter(item => sentiment==='all'||item.sentiment===sentiment)
+                           .filter(item => !remove || !item.summary.toLowerCase().includes(remove));
+    renderArticles(lastItems);
+  }catch(e){
+    document.getElementById("newsGrid").innerHTML = '<p class="muted p-3">Error loading news.</p>';
+  }
+}
+
+function copySummary(text){
+  navigator.clipboard.writeText(text);
+  alert("Summary copied to clipboard!");
+}
+
+function aiSummary(title){
+  alert("AI Summary feature will summarize: " + title);
+}
+
+applyBtn.onclick = applyFilters;
+resetBtn.onclick = () => location.reload();
+document.getElementById("searchInput").addEventListener("input", () => renderArticles(lastItems));
+document.getElementById("toggleImages").addEventListener("change", () => renderArticles(lastItems));
+</script>
+
+{% endblock %}
