@@ -77,6 +77,13 @@ python app.py
 
 ## 📸 Screenshots
 
+![My Image Description](https://github.com/AayushPrajapati9/AI-News-Summarizer-Website/blob/a0418b39e5c1661d2e78f37841ebdb912beecd70/Screenshot%20(16).png)
+
+![My Image Description](https://github.com/AayushPrajapati9/AI-News-Summarizer-Website/blob/a0418b39e5c1661d2e78f37841ebdb912beecd70/Screenshot%20(17).png)
+
+![My Image Description](https://github.com/AayushPrajapati9/AI-News-Summarizer-Website/blob/a0418b39e5c1661d2e78f37841ebdb912beecd70/Screenshot%20(18).png)
+
+![My Image Description](https://github.com/AayushPrajapati9/AI-News-Summarizer-Website/blob/a0418b39e5c1661d2e78f37841ebdb912beecd70/Screenshot%20(19).png)
 
 
 ## 🌟 Future Improvements
